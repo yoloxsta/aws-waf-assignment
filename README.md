@@ -3,7 +3,6 @@
 Complete hands-on lab to learn AWS WAF using the AWS Management Console. Deploy NGINX on EC2 and protect it with WAF.
 
 ---
-
 ## Table of Contents
 
 1. [What is AWS WAF?](#what-is-aws-waf)
