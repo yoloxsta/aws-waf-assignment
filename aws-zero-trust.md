@@ -786,12 +786,226 @@ After creation, you'll see:
 
 ## Step 11: Test Access
 
+### Important: URL to Access
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    WHICH URL TO USE?                                         │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│   ✅ CORRECT: Use Verified Access Endpoint URL                               │
+│      https://vae-xxx.region.verified-access.amazonaws.com                   │
+│      OR (if custom domain configured)                                        │
+│      https://app.yourcompany.com                                             │
+│                                                                              │
+│   ❌ WRONG: Do NOT use Internal ALB URL directly                             │
+│      http://internal-nginx-alb-xxx.region.elb.amazonaws.com                 │
+│                                                                              │
+│      Reason: Internal ALB has no public access!                              │
+│              - Scheme: Internal (not internet-facing)                        │
+│              - Security Group: Only allows Verified Access traffic           │
+│                                                                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
 ### 11.1 Access the Application
 
-1. Open a browser (incognito/private mode)
-2. Navigate to: `https://internal-app.yourcompany.com`
+1. Open a browser (incognito/private mode recommended)
+2. Navigate to: `https://vae-xxx.region.verified-access.amazonaws.com`
+   - Or your custom domain: `https://internal-app.yourcompany.com`
 
-### 11.2 Authentication Flow
+### 11.2 Detailed Redirect Flow (အသေးစိတ် Redirect ဖြစ်ပုံ)
+
+#### URL Structure နှင့် အသုံးပြုပုံ
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                         URL ACCESS FLOW                                       │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│  Step 1: User opens browser                                                  │
+│          │                                                                   │
+│          ▼                                                                   │
+│  ┌─────────────────────────────────────────────────────────────────────┐    │
+│  │  User enters Verified Access URL (NOT ALB URL!)                     │    │
+│  │                                                                     │    │
+│  │  ✅ CORRECT: https://vae-xxx.us-east-1.verified-access.amazonaws.com│    │
+│  │  ✅ OR:        https://internal-app.yourcompany.com (custom domain) │    │
+│  │                                                                     │    │
+│  │  ❌ WRONG:     http://internal-nginx-alb-xxx.elb.amazonaws.com      │    │
+│  │               (This will NOT work - Internal ALB!)                  │    │
+│  └─────────────────────────────────────────────────────────────────────┘    │
+│                                                                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### Complete Redirect Flow Step-by-Step
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    STEP-BY-STEP REDIRECT FLOW                                 │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│  STEP 1: User Access                                                         │
+│  ─────────────────────────────────────────────────────────────────────────  │
+│  User types: https://vae-xxx.us-east-1.verified-access.amazonaws.com        │
+│                                                                              │
+│          ┌─────────┐                                                         │
+│          │ Browser │                                                         │
+│          └────┬────┘                                                         │
+│               │ HTTPS Request                                                │
+│               ▼                                                              │
+│  STEP 2: Verified Access Receives Request                                    │
+│  ─────────────────────────────────────────────────────────────────────────  │
+│  Verified Access checks: "Is this user authenticated?"                       │
+│                                                                              │
+│          ┌─────────────────────┐                                             │
+│          │   Verified Access   │                                             │
+│          │   (No session yet)  │                                             │
+│          └──────────┬──────────┘                                             │
+│                     │                                                        │
+│                     │ "User not authenticated"                               │
+│                     │ "Redirect to IdP (Cognito)"                            │
+│                     ▼                                                        │
+│  STEP 3: Redirect to Cognito Login                                           │
+│  ─────────────────────────────────────────────────────────────────────────  │
+│  Browser receives 302 Redirect to:                                           │
+│  https://zero-trust-demo.auth.us-east-1.amazoncognito.com/login             │
+│  ?client_id=xxx                                                              │
+│  &redirect_uri=https://vae-xxx.../oauth2/callback                           │
+│  &response_type=code                                                         │
+│                                                                              │
+│          ┌─────────────────┐                                                 │
+│          │  Cognito Login  │                                                 │
+│          │     Page        │                                                 │
+│          └────────┬────────┘                                                 │
+│                   │                                                          │
+│                   │ User enters: testuser@example.com / Test@12345          │
+│                   ▼                                                          │
+│  STEP 4: Cognito Authentication                                              │
+│  ─────────────────────────────────────────────────────────────────────────  │
+│  Cognito verifies:                                                           │
+│  - Email exists? ✅                                                          │
+│  - Password correct? ✅                                                      │
+│  - Email verified? ✅                                                        │
+│                                                                              │
+│          ┌─────────────────┐                                                 │
+│          │   Cognito       │                                                 │
+│          │   (Auth OK)     │                                                 │
+│          └────────┬────────┘                                                 │
+│                   │                                                          │
+│                   │ Generate authorization code                              │
+│                   │ Redirect back to Verified Access                         │
+│                   ▼                                                          │
+│  STEP 5: Return to Verified Access with Auth Code                            │
+│  ─────────────────────────────────────────────────────────────────────────  │
+│  Browser receives 302 Redirect to:                                           │
+│  https://vae-xxx.../oauth2/callback?code=AUTHORIZATION_CODE                 │
+│                                                                              │
+│          ┌─────────────────────┐                                             │
+│          │   Verified Access   │                                             │
+│          │   (Received code)   │                                             │
+│          └──────────┬──────────┘                                             │
+│                     │                                                        │
+│                     │ Exchange code for tokens                               │
+│                     │ Call Cognito token endpoint                           │
+│                     ▼                                                        │
+│  STEP 6: Token Exchange                                                       │
+│  ─────────────────────────────────────────────────────────────────────────  │
+│  Verified Access → Cognito: "Give me tokens for this code"                  │
+│  Cognito → Verified Access: ID Token (contains user info)                   │
+│                                                                              │
+│          ┌─────────────────────┐                                             │
+│          │   Verified Access   │                                             │
+│          │   (Has user info)   │                                             │
+│          └──────────┬──────────┘                                             │
+│                     │                                                        │
+│                     │ Now evaluate Cedar Policy                             │
+│                     ▼                                                        │
+│  STEP 7: Policy Evaluation                                                   │
+│  ─────────────────────────────────────────────────────────────────────────  │
+│  Cedar Policy Check:                                                        │
+│  - context.idp.email_verified == true? ✅                                   │
+│  - context.idp.email like "*@example.com"? ✅                               │
+│                                                                              │
+│                    ┌─────────────┐                                           │
+│                    │   Policy    │                                           │
+│                    │   Engine    │                                           │
+│                    └──────┬──────┘                                           │
+│                           │                                                  │
+│                           │ All checks passed!                               │
+│                           ▼                                                  │
+│  STEP 8: Access Granted - Forward to Internal ALB                            │
+│  ─────────────────────────────────────────────────────────────────────────  │
+│  Verified Access creates session and forwards request to Internal ALB       │
+│                                                                              │
+│          ┌─────────────────────┐         ┌─────────────────┐                │
+│          │   Verified Access   │ ──────▶ │  Internal ALB   │                │
+│          │   (Access Allowed)  │         │  (Private)      │                │
+│          └─────────────────────┘         └────────┬────────┘                │
+│                                                 │                           │
+│                                                 │ Forward to targets        │
+│                                                 ▼                           │
+│  STEP 9: Response from Nginx                                                  │
+│  ─────────────────────────────────────────────────────────────────────────  │
+│                                                                              │
+│          ┌─────────────┐         ┌─────────────────┐                         │
+│          │   Nginx     │ ◀────── │  Internal ALB   │                         │
+│          │   Server    │         │                 │                         │
+│          └──────┬──────┘         └─────────────────┘                         │
+│                 │                                                            │
+│                 │ Return HTML page                                          │
+│                 ▼                                                            │
+│          ┌─────────────┐                                                     │
+│          │   Browser   │                                                     │
+│          │  (Shows:    │                                                     │
+│          │   "Zero     │                                                     │
+│          │   Trust     │                                                     │
+│          │   Demo")    │                                                     │
+│          └─────────────┘                                                     │
+│                                                                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### Key Points to Remember (မှတ်သားရမည့်အချက်များ)
+
+| အချက် | ရှင်းလင်းချက် |
+|-------|-------------|
+| **Verified Access URL** | ဤ URL ကိုသာ အသုံးပြုရမည် (Entry Point) |
+| **Internal ALB URL** | ဤ URL ကို တိုက်ရိုက် ခေါ်၍ မရပါ (Internal scheme ဖြစ်သည်) |
+| **Redirect ဖြစ်ပုံ** | Verified Access → Cognito → Verified Access → ALB |
+| **Session** | ပထမအခေါ်တွင်သာ Login လိုသည်၊ နောက်တစ်ခေါ်တွင် Session ရှိနေပြီး Login မလိုပါ |
+
+#### Why Internal ALB Cannot Be Accessed Directly?
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│           WHY INTERNAL ALB IS NOT ACCESSIBLE DIRECTLY                        │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│  Internal ALB Configuration:                                                │
+│  ┌─────────────────────────────────────────────────────────────────────┐    │
+│  │  Scheme: Internal (NOT internet-facing)                             │    │
+│  │  DNS: internal-nginx-alb-xxx.us-east-1.elb.amazonaws.com           │    │
+│  │  Subnets: Private subnets only                                       │    │
+│  │  Security Group: Only allows traffic from Verified Access SG        │    │
+│  └─────────────────────────────────────────────────────────────────────┘    │
+│                                                                              │
+│  What happens if you try to access Internal ALB directly?                   │
+│                                                                              │
+│  ❌ Browser → Internal ALB URL                                              │
+│              │                                                               │
+│              ▼                                                               │
+│     Connection Timeout / DNS Resolution Failed                              │
+│     (Because it's in private subnet, no public IP)                          │
+│                                                                              │
+│  ✅ Correct Flow:                                                            │
+│     Browser → Verified Access (public) → Internal ALB (private)             │
+│                                                                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### Visual Flow Diagram
 
 ```
 Browser → Verified Access → Authentication Required
@@ -799,7 +1013,7 @@ Browser → Verified Access → Authentication Required
                                     ▼
                             ┌───────────────┐
                             │   Login Page  │
-                            │   (IdP)       │
+                            │   (Cognito)   │
                             └───────┬───────┘
                                     │
                                     ▼
