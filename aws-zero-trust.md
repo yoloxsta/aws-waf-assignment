@@ -142,7 +142,17 @@ User Request → AWS Verified Access → Policy Evaluation → Access Decision
 | ✅ **AWS Account** | Create at https://aws.amazon.com/free/ |
 | ✅ **AWS Console Access** | Your login credentials |
 | ✅ **Region** | us-east-1 (N. Virginia) recommended |
-| ✅ **Identity Provider** | Okta, Azure AD, or Google Workspace (optional for full setup) |
+
+### Why AWS Cognito Instead of Okta/Azure AD?
+
+| Okta / Azure AD | AWS Cognito |
+|----------------|-------------|
+| ❌ Separate account needed | ✅ Same AWS account |
+| ❌ External service | ✅ AWS native service |
+| ❌ Complex setup | ✅ Simple console setup |
+| ❌ Trial limits | ✅ Free tier: 50,000 MAU |
+
+**အကျဉ်းချုပ်:** AWS Cognito က AWS account တစ်ခုတည်းနဲ့ အားလုံး လုပ်ဆောင်နိုင်ပါတယ်။
 
 ---
 
@@ -456,16 +466,102 @@ echo "Nginx setup completed" >> /var/log/user-data.log
 
 ---
 
-## Step 5: Create AWS Verified Access Instance
+## Step 6: Create AWS Cognito User Pool (Identity Provider)
 
-**Goal:** Create the Zero Trust access control point.
+**Goal:** Configure how users authenticate using AWS Cognito (free, no external account needed).
 
-### 5.1 Navigate to Verified Access
+### 6.1 Navigate to Cognito
+
+1. In AWS Console search, type **Cognito** and click it
+2. Click **Create user pool**
+
+### 6.2 Configure Sign-in Options
+
+| Step | Settings |
+|------|----------|
+| **Sign-in options** | ✅ Email (select only this) |
+| **Password policy mode** | Cognito defaults |
+| **MFA enforcement** | No MFA (for lab) |
+| **User account recovery** | Email only |
+
+Click **Next**
+
+### 6.3 Configure Sign-up Experience
+
+| Setting | Value |
+|---------|-------|
+| **Self-registration** | Enable |
+| **Attributes to verify** | No verification (for lab) |
+| **Attributes** | Email (required), Name (optional) |
+
+Click **Next**
+
+### 6.4 Configure Message Delivery
+
+| Setting | Value |
+|---------|-------|
+| **Email provider** | Send email with Cognito (free tier) |
+| **SES region** | Default |
+
+Click **Next**
+
+### 6.5 Integrate App
+
+| Setting | Value |
+|---------|-------|
+| **User pool name** | `zero-trust-users` |
+| **Hosted authentication pages** | Use the Cognito hosted UI |
+| **Domain** | `zero-trust-demo` (or your preferred name) |
+| **Initial app client** | **Public client** |
+| **App client name** | `verified-access-client` |
+| **Client secret** | **Don't generate a client secret** |
+
+Click **Next**
+
+### 6.6 Review and Create
+
+1. Review all settings
+2. Click **Create user pool**
+
+### 6.7 Get Cognito Values
+
+After creation, note these values:
+
+**Navigate to:** Cognito → User pools → `zero-trust-users` → App integration
+
+| Value | Where to Find | Example |
+|-------|--------------|---------|
+| **User Pool ID** | User pool overview | `us-east-1_XyZ123AbC` |
+| **Client ID** | App clients → Client ID | `1234567890abcdefghijklmnopqrstuvwxyz` |
+| **Issuer URL** | App integration → Domain | `https://cognito-idp.us-east-1.amazonaws.com/us-east-1_XyZ123AbC` |
+
+### 6.8 Create Test User
+
+1. Go to Cognito → User pools → `zero-trust-users` → Users
+2. Click **Create user**
+
+| Field | Value |
+|-------|-------|
+| **Email** | `testuser@example.com` |
+| **Password** | `Test@12345` |
+| **Email verified** | ✅ Mark as verified |
+
+3. Click **Create user**
+
+✅ **Checkpoint:** You have a Cognito User Pool with a test user
+
+---
+
+## Step 7: Create Verified Access Trust Provider
+
+**Goal:** Connect Cognito to Verified Access.
+
+### 7.1 Navigate to Verified Access
 
 1. In AWS Console search, type **Verified Access** and click it
 2. Make sure region is **us-east-1**
 
-### 5.2 Create Verified Access Instance
+### 7.2 Create Verified Access Instance
 
 1. Click **Create instance**
 
@@ -476,73 +572,61 @@ echo "Nginx setup completed" >> /var/log/user-data.log
 
 2. Click **Create instance**
 
-### 5.3 View Instance Details
+### 7.3 Create Trust Provider
 
-After creation, you'll see:
-- Instance ID: `vai-xxxxxxxxxxxx`
-- Status: Active
-
----
-
-## Step 6: Create Trust Providers (Identity Provider)
-
-**Goal:** Configure how users authenticate.
-
-### 6.1 Navigate to Trust Providers
-
-1. In Verified Access console, click **Trust providers** in the left menu
+1. Click **Trust providers** in the left menu
 2. Click **Create trust provider**
-
-### 6.2 Configure Identity Provider
 
 | Field | Value |
 |-------|-------|
-| Name | `CorporateIdP` |
+| Name | `CognitoIdP` |
 | Trust provider type | **User identity** |
 | User identity provider | **OpenID Connect (OIDC)** |
 
 **OIDC Configuration:**
 
-| Field | Value | Description |
-|-------|-------|-------------|
-| Issuer | `https://your-idp-domain.com` | Your IdP issuer URL |
-| Client ID | `your-client-id` | From your IdP |
-| Client secret | `your-client-secret` | From your IdP |
+| Field | Value | Where to Get |
+|-------|-------|--------------|
+| Issuer | `https://cognito-idp.us-east-1.amazonaws.com/us-east-1_XyZ123AbC` | From Step 6.7 |
+| Client ID | `1234567890abcdefghijklmnopqrstuvwxyz` | From Step 6.7 |
+| Client secret | Leave empty | Cognito public client doesn't need this |
 
-> **Note:** For production, use real IdP like Okta, Azure AD, or Google Workspace. For testing, you can use any OIDC-compliant provider.
+3. Click **Create trust provider**
 
-### 6.3 Attach Trust Provider to Instance
+### 7.4 Attach Trust Provider to Instance
 
 1. Go back to **Verified Access instances**
-2. Click on your instance
+2. Click on your instance `production-verified-access`
 3. Click **Trust providers** tab
 4. Click **Associate trust provider**
-5. Select `CorporateIdP`
+5. Select `CognitoIdP`
 6. Click **Associate**
+
+✅ **Checkpoint:** Verified Access is connected to Cognito
 
 ---
 
-## Step 7: Create Verified Access Group
+## Step 8: Create Verified Access Group
 
 **Goal:** Define access policies.
 
-### 7.1 Navigate to Groups
+### 8.1 Navigate to Groups
 
 1. In Verified Access console, click **Groups** in the left menu
 2. Click **Create group**
 
-### 7.2 Configure Group
+### 8.2 Configure Group
 
 | Field | Value |
 |-------|-------|
 | Name | `internal-apps-group` |
 | Verified Access instance | Select `production-verified-access` |
 
-### 7.3 Define Policy (Cedar Policy)
+### 8.3 Define Policy (Cedar Policy)
 
-In the **Policy** section, you can write Cedar policies.
+In the **Policy** section, write Cedar policies.
 
-**Example Policy 1: Basic Access**
+**Example Policy 1: Basic Access (Email Verified)**
 
 ```cedar
 permit (
@@ -551,20 +635,34 @@ permit (
     resource
 )
 when {
-    context.device.compliance_status == "compliant"
+    context.idp.email_verified == true
 };
 ```
 
-**Example Policy 2: Group-Based Access**
+**Example Policy 2: Specific Email Domain**
 
 ```cedar
 permit (
-    principal in Group::"engineers",
+    principal,
     action == Action::"access",
     resource
 )
 when {
-    context.device.compliance_status == "compliant"
+    context.idp.email_verified == true
+    && context.idp.email like "*@example.com"
+};
+```
+
+**Example Policy 3: Specific User**
+
+```cedar
+permit (
+    principal,
+    action == Action::"access",
+    resource
+)
+when {
+    context.idp.email == "testuser@example.com"
 };
 
 forbid (
@@ -573,7 +671,7 @@ forbid (
     resource
 )
 when {
-    context.device.compliance_status == "non_compliant"
+    context.idp.email_verified == false
 };
 ```
 
@@ -587,24 +685,25 @@ when {
 | `action` | What action | ဘာလုပ်မည် |
 | `resource` | What resource | ဘယ်အရာ |
 | `when` | Condition | ဘယ်အခါ |
-| `context.device.compliance_status` | Device status | Device လုံခြုံမှု |
+| `context.idp.email_verified` | Email verified status | Email အတည်ပြုပြီးပြီလား |
+| `context.idp.email` | User's email | အသုံးပြုသူ email |
 
-### 7.4 Create Group
+### 8.4 Create Group
 
 1. Click **Create group**
 
 ---
 
-## Step 8: Create Verified Access Endpoint
+## Step 9: Create Verified Access Endpoint
 
 **Goal:** Connect Verified Access to Internal ALB.
 
-### 8.1 Navigate to Endpoints
+### 9.1 Navigate to Endpoints
 
 1. In Verified Access console, click **Endpoints** in the left menu
 2. Click **Create endpoint**
 
-### 8.2 Configure Endpoint
+### 9.2 Configure Endpoint
 
 **Basic Configuration:**
 
@@ -636,12 +735,12 @@ when {
 | Subnets | Select both public subnets |
 | Security groups | Select `verified-access-sg` |
 
-### 8.3 Create Endpoint
+### 9.3 Create Endpoint
 
 1. Click **Create endpoint**
 2. Wait for status to become **Active**
 
-### 8.4 Get Endpoint Domain
+### 9.4 Get Endpoint Domain
 
 After creation, you'll see:
 - **Endpoint ID**: `vae-xxxxxxxxxxxx`
@@ -650,16 +749,16 @@ After creation, you'll see:
 
 ---
 
-## Step 9: Configure DNS (Route 53)
+## Step 10: Configure DNS (Route 53)
 
 **Goal:** Point your domain to Verified Access.
 
-### 9.1 Navigate to Route 53
+### 10.1 Navigate to Route 53
 
 1. In AWS Console search, type **Route 53** and click it
 2. Go to **Hosted zones**
 
-### 9.2 Create Hosted Zone (if needed)
+### 10.2 Create Hosted Zone (if needed)
 
 1. Click **Create hosted zone**
 
@@ -670,7 +769,7 @@ After creation, you'll see:
 
 2. Click **Create hosted zone**
 
-### 9.3 Create DNS Record
+### 10.3 Create DNS Record
 
 1. Click **Create record**
 
@@ -685,14 +784,14 @@ After creation, you'll see:
 
 ---
 
-## Step 10: Test Access
+## Step 11: Test Access
 
-### 10.1 Access the Application
+### 11.1 Access the Application
 
 1. Open a browser (incognito/private mode)
 2. Navigate to: `https://internal-app.yourcompany.com`
 
-### 10.2 Authentication Flow
+### 11.2 Authentication Flow
 
 ```
 Browser → Verified Access → Authentication Required
@@ -740,7 +839,7 @@ Browser → Verified Access → Authentication Required
               └───────────┘
 ```
 
-### 10.3 Expected Results
+### 11.3 Expected Results
 
 | Scenario | Result |
 |----------|--------|
@@ -751,36 +850,69 @@ Browser → Verified Access → Authentication Required
 
 ---
 
-## Cedar Policy Examples
+## Cedar Policy Examples (with Cognito)
 
-### Example 1: Engineers Only
+### Example 1: Email Verified Users Only
 
 ```cedar
 permit (
-    principal in Group::"engineers",
+    principal,
     action == Action::"access",
     resource
 )
 when {
-    context.device.compliance_status == "compliant"
+    context.idp.email_verified == true
 };
 ```
 
 **မြန်မာလို ရှင်းပြချက်:**
-- Engineers group တွင် ပါဝင်သူများ
-- Device compliant ဖြစ်ရမည်
-- Access ခွင့်ပြုသည်
+- Email အတည်ပြုပြီး users များကိုသာ ခွင့်ပြု
+- Cognito တွင် email verified ဖြစ်ရမည်
 
-### Example 2: Business Hours Only
+### Example 2: Specific Email Domain
 
 ```cedar
 permit (
-    principal in Group::"employees",
+    principal,
     action == Action::"access",
     resource
 )
 when {
-    context.device.compliance_status == "compliant"
+    context.idp.email_verified == true
+    && context.idp.email like "*@company.com"
+};
+```
+
+**မြန်မာလို ရှင်းပြချက်:**
+- @company.com domain ပါဝင်သော emails များကိုသာ ခွင့်ပြု
+
+### Example 3: Specific User Access
+
+```cedar
+permit (
+    principal,
+    action == Action::"access",
+    resource
+)
+when {
+    context.idp.email == "admin@example.com"
+    || context.idp.email == "developer@example.com"
+};
+```
+
+**မြန်မာလို ရှင်းပြချက်:**
+- admin@example.com နှင့် developer@example.com တို့ကိုသာ ခွင့်ပြု
+
+### Example 4: Time-Based Access
+
+```cedar
+permit (
+    principal,
+    action == Action::"access",
+    resource
+)
+when {
+    context.idp.email_verified == true
     && context.current_time.hour >= 9
     && context.current_time.hour < 18
 };
@@ -800,32 +932,15 @@ when {
 - နံနက် ၉ နာရီမှ ညနေ ၆ နာရီအတွင်းသာ ဝင်ခွင့်ပြု
 - အချိန်ပြင်ပတွင် Access ပိတ်
 
-### Example 3: Country-Based Access
+### Cognito Available Attributes
 
-```cedar
-permit (
-    principal in Group::"employees",
-    action == Action::"access",
-    resource
-)
-when {
-    context.device.compliance_status == "compliant"
-    && context.request.country in ["US", "UK", "SG", "JP"]
-};
-
-forbid (
-    principal,
-    action,
-    resource
-)
-when {
-    context.request.country in ["CN", "RU", "KP"]
-};
-```
-
-**မြန်မာလို ရှင်းပြချက်:**
-- US, UK, Singapore, Japan မှသာ ဝင်ခွင့်ပြု
-- China, Russia, North Korea မှ ပိတ်ပင်
+| Attribute | Description | Example |
+|-----------|-------------|---------|
+| `context.idp.email` | User's email | `user@example.com` |
+| `context.idp.email_verified` | Email verified status | `true` / `false` |
+| `context.idp.sub` | User's unique ID | `a1b2c3d4-...` |
+| `context.idp.name` | User's name | `John Doe` |
+| `context.current_time` | Current time | For time-based rules |
 
 ---
 
@@ -936,6 +1051,13 @@ Navigate to CloudWatch → Metrics → Verified Access:
 2. Select `CorporateIdP`
 3. Click **Delete**
 
+### 4. Delete Cognito User Pool
+
+1. Cognito Console → **User pools**
+2. Select `zero-trust-users`
+3. Click **Delete**
+4. Type `delete` to confirm
+
 ### 5. Delete Verified Access Instance
 
 1. Verified Access Console → **Instances**
@@ -998,11 +1120,12 @@ Navigate to CloudWatch → Metrics → Verified Access:
 
 ### Next Steps
 
-- ✅ Integrate real Identity Provider (Okta, Azure AD)
+- ✅ Add more users to Cognito User Pool
+- ✅ Implement complex Cedar policies with email domains
 - ✅ Add Device Trust Provider (CrowdStrike, Jamf)
-- ✅ Implement complex Cedar policies
 - ✅ Enable detailed logging
 - ✅ Set up CloudWatch alarms
+- 🔜 Later: Migrate to Okta/Azure AD for production
 
 ---
 
