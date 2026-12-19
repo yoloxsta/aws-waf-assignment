@@ -1350,6 +1350,7 @@ Navigate to CloudWatch → Metrics → Verified Access:
 | AWS Verified Access Docs | https://docs.aws.amazon.com/verified-access/ |
 | Cedar Policy Language | https://docs.cedarpolicy.com/ |
 | Zero Trust on AWS | https://aws.amazon.com/security/zero-trust/ |
+| Youtube Guide | https://www.youtube.com/watch?v=H9YqD3gloME |
 
 ---
 
