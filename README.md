@@ -57,7 +57,6 @@ Complete hands-on lab to learn AWS WAF using the AWS Management Console. Deploy 
 | 6 | **Cost Effective** | Pay only for what you use (~$10/month) |
 
 ---
-
 ## Architecture Overview
 
 ### What We'll Build
