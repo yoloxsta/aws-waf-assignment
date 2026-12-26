@@ -124,7 +124,6 @@ This lab creates resources that may incur charges:
 - **Always clean up** when done to avoid ongoing charges
 
 ---
-
 ## Step 1: Create VPC
 
 **Goal:** Create a network for your EC2 instance.
