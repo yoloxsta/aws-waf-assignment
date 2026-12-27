@@ -82,7 +82,6 @@ Complete hands-on lab to learn AWS WAF using the AWS Management Console. Deploy 
 │   (NGINX)         │
 └───────────────────┘
 ```
-
 ### Flow
 
 1. User sends HTTP request
