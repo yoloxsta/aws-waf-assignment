@@ -160,7 +160,6 @@ You should see:
 - ✅ Route Table: `waf-demo-public-rt`
 
 ---
-
 ## Step 2: Create Security Groups
 
 **Goal:** Create firewall rules for EC2 and ALB.
