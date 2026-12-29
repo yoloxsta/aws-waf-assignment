@@ -385,7 +385,6 @@ echo "NGINX installation completed" >> /var/log/user-data.log
 ✅ **Checkpoint:** Your ALB is working and forwarding traffic to EC2!
 
 ---
-
 ## Step 5: Create AWS WAF Web ACL
 
 **Goal:** Create a Web ACL and attach it to the ALB.
