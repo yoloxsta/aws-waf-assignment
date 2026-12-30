@@ -14,7 +14,6 @@ Complete hands-on lab to learn AWS WAF using the AWS Management Console. Deploy 
 
 ---
 ## What is AWS WAF?
-
 **AWS WAF (Web Application Firewall)** is a managed service that protects your web applications from common attacks at Layer 7 (Application Layer).
 
 ### What It Protects Against
