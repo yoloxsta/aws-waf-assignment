@@ -27,7 +27,6 @@ Complete hands-on lab to learn AWS WAF using the AWS Management Console. Deploy 
 | **Path Traversal** | Accessing unauthorized files | `../../../etc/passwd` |
 
 ### Core Components
-
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                        Web ACL                               │
