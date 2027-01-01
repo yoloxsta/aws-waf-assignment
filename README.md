@@ -40,7 +40,6 @@ Complete hands-on lab to learn AWS WAF using the AWS Management Console. Deploy 
 ```
 
 ---
-
 ## Why Use AWS WAF?
 
 ### Benefits
