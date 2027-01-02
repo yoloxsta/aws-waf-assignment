@@ -385,7 +385,6 @@ echo "NGINX installation completed" >> /var/log/user-data.log
 ## Step 5: Create AWS WAF Web ACL
 
 **Goal:** Create a Web ACL and attach it to the ALB.
-
 ### 5.1 Navigate to WAF
 
 1. In AWS Console search, type **WAF** and click **WAF & Shield**
